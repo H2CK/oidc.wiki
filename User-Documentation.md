@@ -22,7 +22,7 @@ The following endpoint are available below `index.php/apps/oidc/`:
 - Token: `POST token`
 - UserInfo: `GET userinfo` (Authentication with previously retrieved access token)
 - JWKS: `GET jwks`
-- Logout: `GET logout?refresh_token=xxx`
+- Logout: `GET logout`
 
 CORS is enable for all domains on all the above endpoints. Please ensure that a reverse proxy in front of your Nextcloud installation does not block the CORS pre-flight requests.
 
