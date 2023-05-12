@@ -20,7 +20,7 @@ The following endpoint are available below `index.php/apps/oidc/`:
 - Discovery: `GET openid-configuration`
 - Authorization: `GET authorize`
 - Token: `POST token`
-- UserInfo: `GET userinfo` (Authentication with previously retrieved access token)
+- UserInfo: `GET userinfo` `POST userinfo` (since 0.5.0) - Authentication with previously retrieved access token)
 - JWKS: `GET jwks`
 - Logout: `GET logout`
 
