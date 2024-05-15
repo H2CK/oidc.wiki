@@ -31,8 +31,6 @@ Translations are done using Transifex. If you like to contribute and do some tra
 
 ## TODOs / Ideas for extensions
 
-- Support public clients (no need for client secret)
 - Support other methods to transport client_credentials (in query / body)
-- Basic Auth and GET support for token endpoint
 - Add authentication backend to allow usage of JWT to access resources at Nextcloud server
 - Create / enhance unit and integration tests
