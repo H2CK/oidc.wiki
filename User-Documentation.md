@@ -17,23 +17,42 @@ Provided features:
 
 The following endpoint are available below `index.php/apps/oidc/`:
 
-- Discovery: `GET openid-configuration`
-- Authorization: `GET authorize`
-- Token: `POST token`
-- UserInfo: `GET userinfo` `POST userinfo` (since 0.5.0) - Authentication with previously retrieved access token)
-- JWKS: `GET jwks`
-- Logout: `GET logout`
+- Discovery: `openid-configuration` (GET) or at `index.php/.well-known/openid-configuration`
+- WebFinger: at `index.php/.well-known/webfinger`
+- Authorization: `authorize`(GET)
+- Token: `token`(POST) - Credentials for authentication can be passed via Authorization header or in body. (Ususally the Authorization header is fetched directly by the Nextcloud server itself and is not passed to the oidc application. To allow the use of this mechanism a pseudo user backend is provided. Nevertheless this causes an exception shown in the logs on each login using the Authorization header.) 
+- UserInfo: `userinfo`(GET / POST - Authentication with previously retrieved access token)
+- JWKS: `jwks`(GET)
+- Logout: `logout` (GET)
 
-CORS is enable for all domains on all the above endpoints. Please ensure that a reverse proxy in front of your Nextcloud installation does not block the CORS pre-flight requests.
+CORS is enable for all domains on all the above endpoints.
 
-The discovery endpoint should be made available at the URL: `<Issuer>/.well-known/openid-configuration`. You may have to configure your web server to redirect this url to the discovery endpoint at `<Issuer>/index.php/apps/oidc/openid-configuration`.
+The discovery and web finger endpoint should be made available at the URL: `<Issuer>/.well-known/openid-configuration`. You may have to configure your web server to redirect this url to the discovery endpoint at `<Issuer>/index.php/apps/oidc/openid-configuration` (or `<Issuer>/index.php/.well-known/openid-configuration`). For web finger there should be a redirect to `<Issuer>/index.php/.well-known/webfinger`.
+
+### Logout Details
+
+To support logout functionality the discovery enpoint contains the attribute `end_session_endpoint`to announce the support for [RP-Initiated logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html). The current implementation only partially supports this specification.
+
+Current limitations:
+
+- Only GET requests to logout endpoint are supported (POST might be added in future)
+- Only the optional attributes `id_token_hint`, `client_id` and `post_logout_redirect_uri` are supported
+
+Remark on `post_logout_redirect_uri`: The passed URIs are checked against the list of allowed logout redirect URIs from the app configuration. The provided `post_logout_redirect_uri` must start with one of the configured URIs.
+If no `post_logout_redirect_uri` is passed or the `post_logout_redirect_uri` does not match any allowed redirect URI, there will be a redirect to the login page of the Nextcloud instance.
+
+Up to now there is NO support for:
+
+- [OpenID Connect Session Management](https://openid.net/specs/openid-connect-session-1_0.html)
+- [OpenID Connect Front-Channel Logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html)
+- [OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html)
 
 ## Scopes
 
 | Scope | Description |
 |---|---|
-| openid | Default scope. Will be added if missing. |
-| profile | Adds the claims `name`and `updated_at`to the ID Token. |
+| openid | Default scope. Will be added if missing. Information about the user is provided as user id in the claims `preferred_username` and `sub`. |
+| profile | Adds the claims `name`, `address`, `phone_number`and `updated_at`to the ID Token. `address` and `phone_number` are only available, if those attributes are set in the users profile in Nextcloud. The claim `name` contains the display name as configured in the users profile in Nextcloud. If no display name is set the username is provided in this claim. If enabled in the app settings it is also possible to generate the claim `picture` with users avatar encoded in a data url. Caution: If enabled for the id token this might lead to very large id token, even if the picture size is limited to 64px. |
 | email | Adds the email address of the user to the claim `email`. Furthermore the claim `email_verified` is added. |
 | roles | Adds the groups of the user in the claim `roles`. |
 | groups | Adds the groups of the user in the claim `groups`. |
@@ -41,8 +60,6 @@ The discovery endpoint should be made available at the URL: `<Issuer>/.well-know
 ## Limitations
 
 Currently it is not yet possible to use an issued Access Token or ID Token to access resources at the Nextcloud instance it self. (Future implementation planned)
-
-Client authentication to fetch token currently only supports the sending of the client credentials in the body. Basic Auth is currently not supported.
 
 ## Usage Example
 
