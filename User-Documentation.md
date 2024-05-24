@@ -4,7 +4,7 @@ This is an OIDC Provider App for Nextcloud. This application allows to use your 
 
 Provided features:
 
-- Support for OpenID Connect Code (response_type = code) and Implicit (response_type = id_token) Flow (since version 0.4.0) - Implicite Flow must be activated per client.
+- Support for OpenID Connect Code (response_type = code) and Implicit (response_type = id_token) Flow - Implicit Flow must be activated per client.
 - Configuration of accepted client for whom JWT Tokens are provided. Public and confidential types are supported.
 - Creation of JWT Token with claims based on requested scope. (Currently supported scopes openid, profile, email, roles and groups)
 - Supported signing algorithms RS256 (default) and HS256
@@ -12,6 +12,18 @@ Provided features:
 - Clients can be assigned to dedicated user groups. Only users in the configured group are allowed to retrieve an access token to fetch the JWT.
 - Discovery endpoint provided
 - Logout endpoint
+- Dynamic Client Registration
+
+## Configuration
+
+It is possible to modify the settings of this application in Nextcloud admin settings in the section security. There you find the an area with the headline 'OpenID Connect clients'.
+
+In this area you can:
+
+- Add/Modify/Remove Clients
+- Add/Modify/Remove Logout URLs
+- Change some overall settings
+- Regenerate your public/private key for signeing the id token. 
 
 ## Endpoints
 
@@ -24,6 +36,7 @@ The following endpoint are available below `index.php/apps/oidc/`:
 - UserInfo: `userinfo`(GET / POST - Authentication with previously retrieved access token)
 - JWKS: `jwks`(GET)
 - Logout: `logout` (GET)
+- Dynamic Client Registration: `register` (POST) - Disabled by default. Must be enabled in settings.
 
 CORS is enable for all domains on all the above endpoints.
 
@@ -46,6 +59,13 @@ Up to now there is NO support for:
 - [OpenID Connect Session Management](https://openid.net/specs/openid-connect-session-1_0.html)
 - [OpenID Connect Front-Channel Logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html)
 - [OpenID Connect Back-Channel Logout](https://openid.net/specs/openid-connect-backchannel-1_0.html)
+
+### Dynamic Client Registration Details
+
+It is possible to use the dynamic client registration according to [OpenID Connect Dynamic Client Registration 1.0](https://openid.net/specs/openid-connect-registration-1_0.html). To use this feature you have to enable it in the settings of this application (see above).
+
+Due to security reasons there is a BruteForce throttleing as well as a limitation of dynamically registered clients to 100. Additionally a dynamically registered client is only valid for 3600 seconds. Both parameters can currently not be changed via the settings.
+The registration endpoint is accessible for everybody without any authentication and authorization. So please enable this feature with the possible thread in mind.
 
 ## Scopes
 
