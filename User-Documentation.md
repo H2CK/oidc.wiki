@@ -14,6 +14,7 @@ Provided features:
 - Logout endpoint
 - Dynamic Client Registration
 - Administration of clients via CLI
+- Generation and validation of access tokens using events
 
 ## Configuration
 
@@ -92,9 +93,9 @@ The registration endpoint is accessible for everybody without any authentication
 | roles | Adds the groups of the user in the claim `roles`. |
 | groups | Adds the groups of the user in the claim `groups`. |
 
-## Limitations
+## Access Token generation and validation via events by other Nextcloud apps
 
-Currently it is not yet possible to use an issued Access Token or ID Token to access resources at the Nextcloud instance it self. (Future implementation planned)
+The app provides the events TokenValidationRequestEvent and TokenGenerationRequestEvent, which allow that other apps could request the generation of an access token as well as perform a validation of received access tokens. This way it will be possible that other Nextcloud apps could make use of access tokens. Further details can be found here: [#515](https://github.com/H2CK/oidc/pull/515)
 
 ## Usage Example
 
@@ -114,3 +115,6 @@ OIDCRemoteUserClaim preferred_username
 OIDCScope "openid profile email roles“
 ```
 
+### Other clients
+
+In the issues section you will find a lot of closed issues on how to integrate with other OpenID Connect clients. Feel free to provide additional information on how to use the app with different clients that could be added to this Wiki page. 
