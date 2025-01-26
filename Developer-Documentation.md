@@ -28,9 +28,3 @@ Execute `make build` to build for production bundle at build/artifacts. Perform 
 ## Translations
 
 Translations are done using Transifex. If you like to contribute and do some translations please visit [Transifex](https://www.transifex.com/nextcloud/nextcloud/oidc/).
-
-## TODOs / Ideas for extensions
-
-- Support other methods to transport client_credentials (in query / body)
-- Add authentication backend to allow usage of JWT to access resources at Nextcloud server
-- Create / enhance unit and integration tests
