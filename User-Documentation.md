@@ -16,10 +16,11 @@ Provided features:
 - Dynamic Client Registration
 - Administration of clients via CLI
 - Generation and validation of access tokens using events
+- User specific settings to define which data is passed to clients in ID token and via userinfo endpoint
 
 ## Configuration
 
-It is possible to modify the settings of this application in Nextcloud admin settings in the section security. There you find the an area with the headline 'OpenID Connect clients'.
+It is possible to modify the settings of this application in Nextcloud admin settings. There is a dedicated section for the OpenID Connect provider app in the menu on the left.
 
 In this area you can:
 
@@ -41,6 +42,15 @@ $ php occ
 ```
 
 Use the option `--help` to retrieve more information on how to use the commands.
+
+### User specific settings
+
+The administrator can give the user the right to personally select, which information is passed to the clients via the ID token and the userinfo endpoint. The following limitations are possible:
+
+- Restrict passing the link to avatar picture
+- Restrict passing address
+- Restrict passing phone number
+- Restrict passing website
 
 ## Endpoints
 
