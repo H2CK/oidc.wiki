@@ -4,17 +4,20 @@ This is an OIDC Provider App for Nextcloud. This application allows to use your 
 
 Provided features:
 
-- Support for OpenID Connect Code (response_type = code) and Implicit (response_type = id_token) Flow - Implicit Flow must be activated per client.
-- Support for PKCE.
-- Configuration of accepted client for whom JWT Tokens are provided. Public and confidential types are supported.
-- Creation of JWT Token with claims based on requested scope. (Currently supported scopes openid, profile, email, roles and groups)
+- Support for OpenID Connect Code (response_type = code) and Implicit (response_type = id_token) Flow - Implicite Flow must be activated per client
+- Support for PKCE
+- Public and confidential types of clients are supported
+- Creation of ID Token with claims based on requested scope (Currently supported scopes openid, profile, email, roles and groups)
 - Supported signing algorithms RS256 (default) and HS256
-- Group memberships are passed as roles in JWT token.
-- Clients can be assigned to dedicated user groups. Only users in the configured group are allowed to retrieve an access token to fetch the JWT.
+- Group memberships are passed as roles in ID token
+- Clients can be assigned to dedicated user groups - Only users in the configured group are allowed to retrieve an access token to fetch the ID token
 - Support for RFC9068 JWT Access Tokens (must be activated per client)
-- Discovery endpoint provided
+- Discovery & WebFinger endpoint provided
 - Logout endpoint
 - Dynamic Client Registration
+- Client Configuration Management (RFC 7592)
+- Token Introspection (RFC 7662)
+- User Consent Management
 - Administration of clients via CLI
 - Generation and validation of access tokens using events
 - User specific settings to define which data is passed to clients in ID token and via userinfo endpoint
@@ -46,12 +49,14 @@ Use the option `--help` to retrieve more information on how to use the commands.
 
 ### User specific settings
 
-The administrator can give the user the right to personally select, which information is passed to the clients via the ID token and the userinfo endpoint. The following limitations are possible:
+The administrator can give the user the right to personally select, which information is passed to the clients via the ID token and the userinfo endpoint. The following limitations are possible to define what is passed in the id token:
 
 - Restrict passing the link to avatar picture
 - Restrict passing address
 - Restrict passing phone number
 - Restrict passing website
+
+Furthermore this setting activates the user consent management, so that the user has to explicitly define which scopes are allowed on first login. The consent must be renewed every 90 days.
 
 ## Endpoints
 
@@ -60,11 +65,13 @@ The following endpoint are available below `index.php/apps/oidc/`:
 - Discovery: `openid-configuration` (GET) or at `index.php/.well-known/openid-configuration`
 - WebFinger: at `index.php/.well-known/webfinger`
 - Authorization: `authorize`(GET)
-- Token: `token`(POST) - Credentials for authentication can be passed via Authorization header or in body. (Ususally the Authorization header is fetched directly by the Nextcloud server itself and is not passed to the oidc application. To allow the use of this mechanism a pseudo user backend is provided. Nevertheless this causes an exception shown in the logs on each login using the Authorization header.) 
+- Token: `token`(POST) - Credentials for authentication can be passed via Authorization header or in body. (Ususally the Authorization header is fetched directly by the Nextcloud server itself and is not passed to the oidc application. To allow the use of this mechanism a pseudo user backend is provided. Nevertheless this causes an exception shown in the logs on each login using the Authorization header.)
 - UserInfo: `userinfo`(GET / POST - Authentication with previously retrieved access token)
 - JWKS: `jwks`(GET)
 - Logout: `logout` (GET)
 - Dynamic Client Registration: `register` (POST) - Disabled by default. Must be enabled in settings.
+- Client Configuration Management: `register/<client_id>` (PUT / GET / DELETE) - Authenticate with retrieved registration token during creation as Bearer.
+- Instrospection: `introspect`(POST) - Validation of access tokens
 
 CORS is enable for all domains on all the above endpoints.
 
