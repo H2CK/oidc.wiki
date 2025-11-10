@@ -7,7 +7,7 @@ Provided features:
 - Support for OpenID Connect Code (response_type = code) and Implicit (response_type = id_token) Flow - Implicite Flow must be activated per client
 - Support for PKCE
 - Public and confidential types of clients are supported
-- Creation of ID Token with claims based on requested scope (Currently supported scopes openid, profile, email, roles and groups)
+- Creation of ID Token with claims based on requested scope (Currently supported scopes: openid, profile, email, roles, groups, and offline_access)
 - Supported signing algorithms RS256 (default) and HS256
 - Group memberships are passed as roles in ID token
 - Clients can be assigned to dedicated user groups - Only users in the configured group are allowed to retrieve an access token to fetch the ID token
@@ -17,6 +17,7 @@ Provided features:
 - Dynamic Client Registration
 - Client Configuration Management (RFC 7592)
 - Token Introspection (RFC 7662)
+- Support for resource url (RFC 9728) at introspection
 - User Consent Management
 - Administration of clients via CLI
 - Generation and validation of access tokens using events
@@ -188,10 +189,6 @@ You could set those values with following CLI commands:
 ## JWT Access Tokens (RFC9068)
 
 It is possible to activate the use of JWT based access tokens according to RFC9068. This can be done in the settings UI or while creating a client in the CLI. If not activated an opaque access token will be generated (as it was done previously).
-The generation of the JWT based access token requires in some situations that a default resource identifier is used. If there is the need
-to change the predefined value you could set it via the CLI with the following command.
-
-`occ config:app:set oidc default_resource_identifier --value "https://rs.local/"`
 
 ## Usage Example
 
