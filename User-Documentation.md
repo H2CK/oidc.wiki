@@ -19,6 +19,7 @@ Provided features:
 - Token Introspection (RFC 7662)
 - Support for resource url (RFC 9728) at introspection
 - User Consent Management
+- Support for custom claims
 - Administration of clients via CLI
 - Generation and validation of access tokens using events
 - User specific settings to define which data is passed to clients in ID token and via userinfo endpoint
@@ -37,18 +38,24 @@ With version 1.12 the OIDC compliance for offline_access scope was added (OpenID
   - After: `scope=openid profile email offline_access`
 - **For Non-Compliant Clients**: If updating the client is not possible, enable "Legacy mode" in Settings > OIDC > Refresh Token Behavior
 
+## Installation
+
+It is preferred to install the app via the Nextcloud App Store. If you prefer a manual installation please use the package provided in a release at Github (e.g. https://github.com/H2CK/oidc/releases/download/1.13.1/oidc-1.13.1.tar.gz).
+
+Just cloning the git repository will provide only the source code of the application. You will not be able to use the application out of the box. 3rd party php libraries and js webpack bundles are missing and must first be generated using the commands `make install`.
+
 ## Configuration
 
 It is possible to modify the settings of this application in Nextcloud admin settings. There is a dedicated section for the OpenID Connect provider app in the menu on the left.
 
-In this area you can:
+In the settings you can:
 
 - Add/Modify/Remove Clients
 - Add/Modify/Remove Logout URLs
 - Change some overall settings
-- Regenerate your public/private key for signing the id token. 
+- Regenerate your public/private key for signing the id token.
 
-It is also possible to configure the clients via the cli. The following commands are available:
+It is also possible to configure the clients and claims via the cli. The following commands are available:
 
 ```
 $ php occ
@@ -57,6 +64,10 @@ $ php occ
   oidc:create                            Create oidc client
   oidc:list                              List oidc clients
   oidc:remove                            Remove an oidc client
+  oidc:create-claim                      Create a custom claim for a client
+  oidc:list-claim                        List custom claims
+  oidc:remove-claim                      Remove a custom claim
+  oidc:list-claim-functions              Lists available functions to provide content for custom claims
 ...
 ```
 
@@ -136,6 +147,17 @@ Following the supported scopes are described. If no scope is defined during the 
 | email | Adds the email address of the user to the claim `email`. Furthermore the claim `email_verified` is added. |
 | roles | Adds the groups of the user in the claim `roles`. For further details see the scope `groups`. The content of the claim `roles` is identical to the claim `groups`. |
 | groups | Adds the groups of the user in the claim `groups`. The claim `groups` contains a list of the GIDs (internal Group ID) the user is assigned to. The GID might not be identical to the group name (display name) shown in the UI (especially after renaming groups or depending on your ldap configuration). To provide the display name of a group in the claim it is possible to change an application setting via the `occ` command. You can use the following commands to switch between GID and displayname: `occ config:app:set oidc group_claim_type --value "gid"` or  `occ config:app:set oidc group_claim_type --value "displayname"`. |
+
+## Custom claims
+
+It is possible to define custom claims per client (Currently only via CLI and API). A custom claim is defined per client and will be added to the ID token and the userinfo endpoint if the specified scope is requested. The following functions can be used provide date to the custom claims.
+| Function | Description |
+|---|---|
+| isAdmin | Provides true or false (boolean) if the user is Nextcloud administrator. |
+| hasRole | A single parameter must be provided which contains the Nextcloud group name against which the check is performed. Provides true or false (boolean) if the user is in the specified group. |
+| isInGroup | Same as `hasRole` |
+| getUserEmail | Returns the users primary email address as string |
+| getUserGroups | Returns the gruops the user is in as string[] |
 
 ## Access Token & ID Token generation and validation via events by other Nextcloud apps
 
