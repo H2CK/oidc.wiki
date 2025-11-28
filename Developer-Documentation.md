@@ -8,23 +8,40 @@ To install it change into your Nextcloud's apps directory:
 
 Then clone this repository.
 
-Following install the dependencies using:
+Following install the development dependencies:
 
-    make composer
+    make dev-setup
 
 ## Frontend development
 
 The app requires to have Node and npm installed.
 
-- Run `make dev-setup` to install the frontend dependencies
-- To build the Javascript whenever you make changes, run `make build-js`
+- 🏗 To build the necessary Javascript files whenever you make changes, run `make build-js`
 
 To continuously run the build when editing source files you can make use of the `make watch-js` command.
+
+## Translations
+
+Translations are done using Transifex. If you like to contribute and do some translations please visit [Transifex](https://www.transifex.com/nextcloud/nextcloud/oidc/).
 
 ## Build app bundle
 
 Execute `make build` to build for production bundle at build/artifacts. Perform `make appstore` to create tar.gz in build/artifacts.
 
-## Translations
+### Releasing
 
-Translations are done using Transifex. If you like to contribute and do some translations please visit [Transifex](https://www.transifex.com/nextcloud/nextcloud/oidc/).
+To create a new release the following files must be modified and contain the new version.
+
+- appinfo/info.xml
+- package.json
+- CHANGELOG.md
+
+## Execute test
+
+Execute `make test` to run phpunit tests.
+
+### Manual testing of BackgroundJobs
+
+Execute  `php -dxdebug.remote_host=localhost -f cron.php`
+
+To run the job again if you have errors, however, you may have to remove it from the oc_jobs table and disable/reenable the app.
