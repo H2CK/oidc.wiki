@@ -1,15 +1,15 @@
 # Nextcloud OIDC App - User Documentation
 
-This is an OIDC Provider App for Nextcloud. This application allows to use your Nextcloud Login at other services supporting OpenID Connect.
+This is the an OIDC App for Nextcloud. This application allows to use your Nextcloud Login at other services supporting OpenID Connect.
 
 Provided features:
 
 - Support for OpenID Connect Code (response_type = code) and Implicit (response_type = id_token) Flow - Implicite Flow must be activated per client
 - Support for PKCE
 - Public and confidential types of clients are supported
-- Creation of ID Token with claims based on requested scope (Currently supported scopes: openid, profile, email, roles, groups, and offline_access)
+- Creation of ID Tokens and UserInfo responses with claims based on requested scopes and the OpenID Connect `claims` parameter (currently supported scopes: openid, profile, email, roles, groups, and offline_access)
 - Supported signing algorithms RS256 (default) and HS256
-- Group memberships are passed as roles in ID token
+- Group memberships can be passed as roles or groups claims
 - Clients can be assigned to dedicated user groups - Only users in the configured group are allowed to retrieve an access token to fetch the ID token
 - Support for RFC9068 JWT Access Tokens (must be activated per client)
 - Discovery & WebFinger endpoint provided
@@ -24,23 +24,62 @@ Provided features:
 - Generation and validation of access tokens using events
 - User specific settings to define which data is passed to clients in ID token and via userinfo endpoint
 
+Full documentation can be found at:
+
+- [User Documentation](https://github.com/H2CK/oidc/wiki#user-documentation)
+- [Developer Documentation](https://github.com/H2CK/oidc/wiki#developer-documentation)
+
+## Note - OIDC compliance
+
+The OIDC conformance workflow is executed daily and on demand against the OpenID Foundation conformance suite. It currently runs the following test plans:
+
+- `oidcc-config-certification-test-plan` for OpenID Provider discovery and metadata validation
+- `oidcc-basic-certification-test-plan[server_metadata=discovery][client_registration=static_client]` for the authorization code flow with static clients
+- `oidcc-hybrid-certification-test-plan[server_metadata=discovery][client_registration=static_client]` with the selected `code id_token` module set for hybrid flow coverage
+- `oidcc-implicit-certification-test-plan[server_metadata=discovery][client_registration=static_client]` with the selected `id_token` module set for implicit flow coverage
+
+More information on the compliance can be found in the [latest test run](https://github.com/H2CK/oidc/actions/workflows/oidc-conformance.yaml).
+
 ## Attention - Potential Breaking Change
 
-With version 1.12 the OIDC compliance for offline_access scope was added (OpenID Connect Core 1.0 Section 11)
+Version 2.0.0 tightens several behaviours to better match the OpenID Connect conformance suite. OIDC-compliant clients should continue to work, but clients that depend on legacy 1.x behaviour should be reviewed before upgrading.
 
-- **Breaking Change for Non-Compliant Clients**: Clients must now explicitly request the `offline_access` scope to receive refresh tokens. This brings the OIDC provider into full compliance with OpenID Connect Core 1.0 specification. OIDC-compliant clients are unaffected. For clients that cannot be updated, enable "Legacy mode" in admin settings.
+- **ID token claims in authorization code flow**: Profile, email, roles, groups, and custom claims are no longer added to the ID token only because their scopes were requested. In authorization code flow, these claims are returned by the UserInfo endpoint. If a relying party needs them directly in the ID token, it must request them explicitly with the OpenID Connect `claims` parameter, for example through `claims.id_token`. The `claims` parameter is part of the authorization request to `/index.php/apps/oidc/authorize`. It can be sent either in the authorization request URL for `GET` requests or in the form body for `POST` authorization requests. The value is a JSON object and must be URL-encoded when sent in the request URL or as form data.
+
+  Example authorization request parameters for adding `roles` and `preferred_username` to the ID token:
+
+  ```text
+  response_type=code
+  scope=openid profile roles
+  claims={
+    "id_token": {
+      "roles": null,
+      "preferred_username": null
+    }
+  }
+  ```
+
+  Example encoded authorization URL:
+
+  ```text
+  /index.php/apps/oidc/authorize?response_type=code&client_id=my-client&redirect_uri=https%3A%2F%2Fclient.example%2Fcallback&scope=openid%20profile%20roles&state=abc&claims=%7B%22id_token%22%3A%7B%22roles%22%3Anull%2C%22preferred_username%22%3Anull%7D%7D
+  ```
+
+  The previous behavior (of version 1.x) can be activated in UI under Settings > OIDC > Always Include Scope Claims or by using the occ command line.
+- **Authorization code reuse**: Authorization codes are now persisted and rejected after first use. Clients must exchange each authorization code only once and must not retry the same code after a failed or timed-out token request.
+- **Stricter conformance handling**: Requests using `prompt`, `max_age`, request objects, nonce-dependent response types, hybrid flow, or implicit flow are handled more strictly. Non-compliant requests that were previously accepted may now return an OIDC error response.
+- **Refresh tokens**: Clients still need to request the `offline_access` scope to receive refresh tokens. For legacy clients that cannot be updated, administrators can enable "Legacy mode" in Settings > OIDC > Refresh Token Behavior.
 
 ### Migration Guide
 
-- **For OIDC-Compliant Clients**: No action required if you're already requesting `offline_access` scope
-- **For Custom Clients**: Add `offline_access` to your authorization request scope parameter:
-  - Before: `scope=openid profile email`
-  - After: `scope=openid profile email offline_access`
-- **For Non-Compliant Clients**: If updating the client is not possible, enable "Legacy mode" in Settings > OIDC > Refresh Token Behavior
+- Check relying parties that read `email`, `preferred_username`, `groups`, `roles`, or custom claims from ID tokens. Move them to the UserInfo endpoint or add an explicit `claims.id_token` request.
+- Verify that clients exchange authorization codes exactly once and handle token endpoint failures by restarting the authorization flow.
+- Keep requesting `offline_access` when refresh tokens are required.
+- Test clients that use implicit or hybrid flow, `prompt=none`, `prompt=login`, `max_age`, `request`, or `request_uri` against a staging upgrade.
 
 ## Installation
 
-It is preferred to install the app via the Nextcloud App Store. If you prefer a manual installation please use the package provided in a release at Github (e.g. https://github.com/H2CK/oidc/releases/download/1.16.4/oidc-1.16.4.tar.gz).
+It is preferred to install the app via the Nextcloud App Store. If you prefer a manual installation please use the package provided in the [latest GitHub release](https://github.com/H2CK/oidc/releases/latest).
 
 Just cloning the git repository will provide only the source code of the application. You will not be able to use the application out of the box. 3rd party php libraries and js webpack bundles are missing and must first be generated using the commands `make install`.
 
@@ -107,7 +146,7 @@ The following endpoint are available below `index.php/apps/oidc/`:
 - Client Configuration Management: `register/<client_id>` (PUT / GET / DELETE) - Authenticate with retrieved registration token during creation as Bearer.
 - Instrospection: `introspect`(POST) - Validation of access tokens
 
-CORS is enable for all domains on all the above endpoints.
+CORS is enabled for all domains on all the above endpoints. Except the webfinger endpoint for which the CORS settings cannot be controlled by the oidc app.
 
 The discovery and web finger endpoint should be made available at the URL: `<Issuer>/.well-known/openid-configuration`. You may have to configure your web server to redirect this url to the discovery endpoint at `<Issuer>/index.php/apps/oidc/openid-configuration` (or `<Issuer>/index.php/.well-known/openid-configuration`). For web finger there should be a redirect to `<Issuer>/index.php/.well-known/webfinger`.
 
@@ -138,20 +177,42 @@ The registration endpoint is accessible for everybody without any authentication
 
 ## Scopes
 
-Following the supported scopes are described. If no scope is defined during the authorization request, the following scopes will be used: `openid profile email roles`. Based in the defined scope different information about the user will be provided in the id token or at the userinfo endpoint.
+Following the supported scopes are described. If no scope is defined during the authorization request, the following scopes will be used: `openid profile email roles`. Based on the defined scope different information about the user will be provided at the userinfo endpoint. For authorization code flow, profile and email scope claims are not added to the ID token unless they are explicitly requested with the OpenID Connect `claims` parameter.
+
+Further scopes are passed transparently. Also namescaped scopes are supported. E.g. read:messages, api:admin.
 
 | Scope | Description |
 |---|---|
-| openid | Default scope. Will be added if missing. Information about the user is provided as user id in the claims `preferred_username` and `sub`. |
-| profile | Adds the claims `name`, `family_name`, `given_name`, `middle_name`, `address`, `phone_number`, `quota` and `updated_at`to the id token. `address` and `phone_number` are only available, if those attributes are set in the users profile in Nextcloud. The claim `name` contains the display name as configured in the users profile in Nextcloud. If no display name is set the username is provided in this claim. The claims `family_name`, `given_name` and `middle_name` are generated from the display name. The generation of those claims is based on the implementation also used by the system address book of Nextcloud. The claim `quota` is only contained if a quota is set for the user. The format of the quota is provided as delivered by Nextcloud (e.g. `5 GB`) The claim `picture` contains a link to the avatar of the user provided by the Nextcloud server (format: `https://hostname/avatar/userid/size`). The picture size is limited to 64px. |
-| email | Adds the email address of the user to the claim `email`. Furthermore the claim `email_verified` is added. |
+| openid | Default scope. Will be added if missing. The subject is provided as `sub`; `preferred_username` is returned from the userinfo endpoint and can be explicitly requested for the ID token with the `claims` parameter. |
+| profile | Adds the claims `name`, `family_name`, `given_name`, `middle_name`, `address`, `phone_number`, `quota` and `updated_at` to the userinfo response. `address` and `phone_number` are only available, if those attributes are set in the users profile in Nextcloud. The claim `name` contains the display name as configured in the users profile in Nextcloud. If no display name is set the username is provided in this claim. The claims `family_name`, `given_name` and `middle_name` are generated from the display name. The generation of those claims is based on the implementation also used by the system address book of Nextcloud. The claim `quota` is only contained if a quota is set for the user. The format of the quota is provided as delivered by Nextcloud (e.g. `5 GB`) The claim `picture` contains a link to the avatar of the user provided by the Nextcloud server (format: `https://hostname/avatar/userid/size`). The picture size is limited to 64px. |
+| email | Adds the email address of the user to the claim `email` in the userinfo response. Furthermore the claim `email_verified` is added. |
 | groups | Adds the groups of the user in the claim `groups`. The claim `groups` contains a list of the GIDs (internal Group ID) the user is assigned to. The GID might not be identical to the group name (display name) shown in the UI (especially after renaming groups or depending on your ldap configuration). To provide the display name of a group in the claim it is possible to change an application setting via the `occ` command. You can use the following commands to switch between GID and displayname: `occ config:app:set oidc group_claim_type --value "gid"` or  `occ config:app:set oidc group_claim_type --value "displayname"`. |
 | roles | Adds the groups of the user in the claim `roles`. For further details see the scope `groups`. In general the claim contains a list of group ids. If you want to explicitly set if GID or displayname is used, you can set this by: `occ config:app:set oidc role_claim_type --value "gid"` or  `occ config:app:set oidc role_claim_type --value "displayname"`. |
 | offline_access | **Required for refresh tokens** (OpenID Connect Core 1.0 Section 11). When this scope is requested and granted, a refresh token will be issued that allows obtaining new access tokens even when the user is not present. If this scope is not requested, no refresh token will be issued in OIDC-compliant mode. Administrators can enable "Legacy mode" in settings to always issue refresh tokens for backward compatibility with non-compliant clients. |
 
+### Requesting claims in the ID token
+
+OpenID Connect scopes like `profile` and `email` request user claims for the userinfo endpoint when the authorization code flow is used. If a relying party needs specific user claims in the ID token, it must request them explicitly with the `claims` authorization request parameter. This app supports the `id_token` and `userinfo` members of the `claims` parameter.
+
+Example authorization request parameters:
+
+```text
+response_type=code
+scope=openid profile email
+claims={
+  "id_token": {
+    "preferred_username": null,
+    "email": {"essential": true},
+    "email_verified": null
+  }
+}
+```
+
+The `claims` value must be sent as URL-encoded JSON in the authorization request. Claim request values may be `null` or a JSON object; `value` and `values` qualifiers are honored for explicitly requested optional claims. If a requested claim is unavailable, not released by the user, or disabled by policy, it can be omitted from the ID token.
+
 ## Custom claims
 
-It is possible to define custom claims per client. A custom claim is defined per client and will be added to the ID token and the userinfo endpoint if the specified scope is requested. The following functions can be used provide date to the custom claims.
+It is possible to define custom claims per client. A custom claim is defined per client and will be added to the userinfo endpoint if the specified scope is requested. For authorization code flow, a custom claim is added to the ID token only when its claim name is also explicitly requested with `claims.id_token`. The following functions can be used to provide data to the custom claims.
 | Function | Description |
 |---|---|
 | isAdmin | Provides true or false (boolean) if the user is Nextcloud administrator. |
@@ -205,20 +266,30 @@ if (class_exists(OCA\OIDCIdentityProvider\Event\TokenValidationRequestEvent::cla
 
 It is possible to created new clients where the client id and client secret is not auto generated by this app. This is not possible when using the UI. If you want to use this functionality you have to ensure that you use the API directly or use the CLI create command to pass those two attributes in the request or the command line. When using self generated client id and client secrets please ensure the following:
 
-- Both attributes must only contain characters as defined in RFC 6749 (OAuth 2.0) Appendix A https://datatracker.ietf.org/doc/html/rfc6749#appendix-A which defines both as *VSCHAR (any printable ASCII, %x20-7E)
+- Both attributes must only contain characters as defined in [RFC 6749 (OAuth 2.0) Appendix A](https://datatracker.ietf.org/doc/html/rfc6749#appendix-A) which defines both as *VSCHAR (any printable ASCII, %x20-7E)
 - Minimum length is 32 characters (for security reasons you should use the maximum length)
 - Maximum length is 64 characters
 - The client id must be unique
 
-## Expire time of tokens
+## Application settings via occ
 
-The expire time of tokens (access and refresh tokens) can be set in the UI. Alternatively (especially if the provided select options in the UI do not match with your requirements) the expire times for the access and refresh token can be set using the CLI.
-You could set those values with following CLI commands:
+Several global OIDC app settings can be changed with the Nextcloud `occ config:app:set` command. Run the commands from the Nextcloud installation directory and add the required PHP or web-server user prefix for your installation, if needed.
 
-| Token Type | CLI command to set expire time |
-|---|---|
-| Access Token | `occ config:app:set oidc expire_time --value "123456"` |
-| Refresh Token | `occ config:app:set oidc refresh_expire_time --value "123456"` |
+| Setting | Description | Example |
+|---|---|---|
+| `expire_time` | Access token and ID token lifetime in seconds. | `occ config:app:set oidc expire_time --value "1800"` |
+| `refresh_expire_time` | Refresh token lifetime in seconds. Use `never` for refresh tokens that do not expire by time. | `occ config:app:set oidc refresh_expire_time --value "604800"` |
+| `client_expire_time` | Lifetime of dynamically registered clients in seconds. | `occ config:app:set oidc client_expire_time --value "86400"` |
+| `default_token_type` | Default access token type for newly created clients. Supported values are `opaque` and `jwt`. | `occ config:app:set oidc default_token_type --value "jwt"` |
+| `provide_refresh_token_always` | Legacy mode for refresh tokens. Set to `true` to issue refresh tokens even without the `offline_access` scope; set to `false` for OIDC-compliant behavior. | `occ config:app:set oidc provide_refresh_token_always --value "false"` |
+| `always_include_scope_claims` | Legacy mode for ID token claims in authorization code flow. Set to `true` to include scope claims in the ID token without an explicit `claims.id_token` request; set to `false` for OIDC-compliant behavior. | `occ config:app:set oidc always_include_scope_claims --value "false"` |
+| `dynamic_client_registration` | Enables or disables Dynamic Client Registration and the `registration_endpoint` discovery metadata. Supported values are `true` and `false`. | `occ config:app:set oidc dynamic_client_registration --value "true"` |
+| `overwrite_email_verified` | Set to `true` to always return `email_verified: true`; set to `false` to use the verification state from the Nextcloud account. | `occ config:app:set oidc overwrite_email_verified --value "false"` |
+| `allow_user_settings` | Enables or disables personal privacy settings for users. Supported values are `enabled` and `no`. | `occ config:app:set oidc allow_user_settings --value "enabled"` |
+| `restrict_user_information` | Globally removes selected optional profile data from ID token and UserInfo responses. Supported values are `avatar`, `address`, `phone`, `website`, or a space-separated combination. Use `no` to allow all supported optional profile data. | `occ config:app:set oidc restrict_user_information --value "avatar phone"` |
+| `group_claim_type` | Controls whether the `groups` claim contains internal group IDs or display names. Supported values are `gid` and `displayname`. | `occ config:app:set oidc group_claim_type --value "displayname"` |
+| `role_claim_type` | Controls whether the `roles` claim contains internal group IDs or display names. Supported values are `gid`, `displayname`, and `null`; `null` follows `group_claim_type`. | `occ config:app:set oidc role_claim_type --value "gid"` |
+| `allow_subdomain_wildcards` | Enables or disables subdomain wildcards in redirect URIs, for example `https://*.example.com/callback`. Supported values are `true` and `false`. | `occ config:app:set oidc allow_subdomain_wildcards --value "true"` |
 
 ## JWT Access Tokens (RFC9068)
 
