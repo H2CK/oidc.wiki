@@ -26,6 +26,11 @@ Provided features:
 - Generation and validation of access tokens using events
 - User specific settings to define which data is passed to clients in ID token and via userinfo endpoint
 
+Full documentation can be found at:
+
+- [User Documentation](https://github.com/H2CK/oidc/wiki#user-documentation)
+- [Developer Documentation](https://github.com/H2CK/oidc/wiki#developer-documentation)
+
 ## Note - OIDC compliance
 
 The OIDC conformance workflow is executed daily and on demand against the OpenID Foundation conformance suite. For reproducible CI results, the workflow pins the suite to the fixed upstream release `release-v5.1.43`. It currently runs the following test plans:
@@ -173,9 +178,7 @@ The End-User opens the verification URI, signs in to Nextcloud, and approves or 
 
 Request `offline_access` when the device needs a refresh token. Device clients can be registered as public clients when they cannot protect a client secret. Existing per-client scope and group restrictions are enforced when the request is created and again before tokens are issued.
 
-The discovery and web finger endpoint should be made available at the URL: `<Issuer>/.well-known/openid-configuration`. You may have to configure your web server to redirect this url to the discovery endpoint at `<Issuer>/index.php/apps/oidc/openid-configuration` (or `<Issuer>/index.php/.well-known/openid-configuration`). For web finger there should be a redirect to `<Issuer>/index.php/.well-known/webfinger`.
-
-When using pretty URLs without `index.php`, make sure that the web server rewrite configuration preserves the complete query string when redirecting to the canonical `index.php` URL. The OIDC authorization request parameters, including `client_id`, `redirect_uri`, `response_type`, `scope`, and `state`, are required after the redirect. If the web server cannot preserve them, use the `index.php`-prefixed authorization endpoint directly, for example `<Issuer>/index.php/apps/oidc/authorize`.
+By default `verification_uri` also carries the `user_code`, so clients that render a QR code from it produce a code the End-User can scan straight through to the approval page. Set `device_code_in_verification_uri` to `false` to return the short form RFC 8628 section 3.2 recommends; `verification_uri_complete` contains the user code either way.
 
 ### Logout Details
 
@@ -220,7 +223,7 @@ The provider supports [OpenID Connect Front-Channel Logout 1.0](https://openid.n
 
 When an actual OP logout is performed through the OIDC logout endpoint, the provider takes a snapshot of all RPs participating in the current browser session before the Nextcloud session is destroyed. It then renders the configured Front-Channel Logout URIs in hidden iframes and continues to the normal post-logout destination. When a Front-Channel Logout URI is called, the provider includes both `iss` and `sid`; this is also done when `frontchannel_logout_session_required` is `false`, because this OP supports session-specific logout.
 
-The same browser notification is also applied to normal Nextcloud logouts. The app detects the logout through Nextcloud's public `BeforeUserLoggedOutEvent`, snapshots the RP sessions before they are cleared, and passes the Front-Channel targets through a request-local context to a global response middleware. The middleware only replaces an existing post-logout redirect when browser fan-out is required; it does not depend on an internal `OC\\Core` controller class. OIDC reauthentication caused by `prompt=login` or `max_age` is explicitly excluded from this logout context and therefore does not trigger Front-Channel Logout.
+The same browser notification is also applied to normal Nextcloud logouts. The app detects the logout through Nextcloud's public `BeforeUserLoggedOutEvent`, snapshots the RP sessions before they are cleared, and passes the Front-Channel targets through a request-local context to a global response middleware. OIDC reauthentication caused by `prompt=login` or `max_age` is explicitly excluded from this logout context and therefore does not trigger Front-Channel Logout.
 
 #### Configure Front-Channel Logout in the Admin UI
 
@@ -459,6 +462,26 @@ Further scopes are passed transparently. Also namescaped scopes are supported. E
 | roles | Adds the groups of the user in the claim `roles`. For further details see the scope `groups`. In general the claim contains a list of group ids. If you want to explicitly set if GID or displayname is used, you can set this by: `occ config:app:set oidc role_claim_type --value "gid"` or  `occ config:app:set oidc role_claim_type --value "displayname"`. |
 | offline_access | **Required for refresh tokens** (OpenID Connect Core 1.0 Section 11). When this scope is requested and granted, a refresh token will be issued that allows obtaining new access tokens even when the user is not present. If this scope is not requested, no refresh token will be issued in OIDC-compliant mode. Administrators can enable "Legacy mode" in settings to always issue refresh tokens for backward compatibility with non-compliant clients. |
 
+### Group scope limits
+
+Administrators can cap the scopes that members of a group may be issued, independent of the client. This also covers dynamically registered clients, whose `allowed_scopes` is whatever the client asked for at registration.
+
+- A user whose groups have a limit configured is issued only requested scopes that appear in the **union** of those groups' limits.
+- `openid profile email roles` are always allowed. Include `offline_access` in a limit if its members need refresh tokens.
+- Users in no limited group are not restricted, so nothing changes until a limit is configured.
+- The limit applies wherever a token is issued: the authorization endpoint (before consent, so users are only asked about scopes they can receive), the `TokenGenerationRequestEvent`, refresh token grants and token exchange. Removing a user from a group therefore narrows their scopes at the next refresh.
+- Each removed scope is logged at `info` level with the user and client.
+
+Configure limits in the admin settings ("Group Scope Limits") or via `occ`:
+
+```bash
+occ oidc:group-scopes:set <group_id> "offline_access notes.read files.read"
+occ oidc:group-scopes:list
+occ oidc:group-scopes:delete <group_id>
+```
+
+A group's limit is removed when the group is deleted.
+
 ### Requesting claims in the ID token
 
 OpenID Connect scopes like `profile` and `email` request user claims for the userinfo endpoint when the authorization code flow is used. If a relying party needs specific user claims in the ID token, it must request them explicitly with the `claims` authorization request parameter. This app supports the `id_token` and `userinfo` members of the `claims` parameter.
@@ -502,7 +525,7 @@ The app provides the events [TokenValidationRequestEvent](https://github.com/H2C
 
 ### Generate an Access Token and ID Token
 
-To get a token from the oidc app, the TokenGenerationRequestEvent can be emitted. A client must have been created in advance in the settings of the oidc app.
+To get a token from the oidc app, the TokenGenerationRequestEvent can be emitted. A client must have been created in advance in the settings of the oidc app. The same limits as the authorization endpoint apply: the requested extra scopes are filtered by the client's allowed scopes and the user's [group scope limits](#group-scope-limits), and no token is issued if the client is restricted to groups the user is not a member of.
 
 ```php
 if (class_exists(OCA\OIDCIdentityProvider\Event\TokenGenerationRequestEvent::class)) {
