@@ -151,7 +151,7 @@ Use the option `--help` to retrieve more information on how to use the commands.
 Wildcards in configured redirect uris are allowed as described in the following.
 
 - End of path wildcard support (`.../*`)
-- Port wildcard for localhost (e.g. `http://localhost:*`)
+- Static loopback port wildcards for `localhost`, `127.0.0.1` and `[::1]` (e.g. `http://127.0.0.1:*/callback`). Native HTTP loopback-IP redirects accept any port even with a concrete registered port; host, path and query remain exact. Dynamic registrations use concrete URIs without wildcards.
 - Subdomain wildcard support (e.g. `https://*.example.com/callback`) - Must be activated via `occ config:app:set oidc allow_subdomain_wildcards --value "true"` Deactivation is possible with value `false`.
 
 ### User specific settings
@@ -193,7 +193,9 @@ The End-User opens the verification URI, signs in to Nextcloud, and approves or 
 
 Request `offline_access` when the device needs a refresh token. Device clients can be registered as public clients when they cannot protect a client secret. Existing per-client scope and group restrictions are enforced when the request is created and again before tokens are issued.
 
-By default `verification_uri` also carries the `user_code`, so clients that render a QR code from it produce a code the End-User can scan straight through to the approval page. Set `device_code_in_verification_uri` to `false` to return the short form RFC 8628 section 3.2 recommends; `verification_uri_complete` contains the user code either way.
+By default `verification_uri` is the short URI without a user code (RFC 8628 section 3.2). Use `verification_uri_complete` when rendering a QR code or a direct approval link. The legacy `device_code_in_verification_uri=true` option explicitly restores the old behavior; its default is now `false`.
+
+Dynamically registered device clients must include `urn:ietf:params:oauth:grant-type:device_code` in `grant_types`. Add `refresh_token` when requesting offline access. Device-only clients send `response_types: []` and may omit `redirect_uris`. Browser clients retain the default `response_types: ["code"]` and require registered redirect URIs. Existing static clients retain their device flow. The device endpoint and the token endpoint enforce the registered grants.
 
 ### Logout Details
 
@@ -592,6 +594,8 @@ Several global OIDC app settings can be changed with the Nextcloud `occ config:a
 | `refresh_expire_time` | Refresh token lifetime in seconds. Use `never` for refresh tokens that do not expire by time. | `occ config:app:set oidc refresh_expire_time --value "604800"` |
 | `client_expire_time` | Lifetime of dynamically registered clients in seconds. | `occ config:app:set oidc client_expire_time --value "86400"` |
 | `default_token_type` | Default access token type for newly created clients. Supported values are `opaque` and `jwt`. | `occ config:app:set oidc default_token_type --value "jwt"` |
+| `device_code_in_verification_uri` | Restores the legacy device-flow behavior of embedding the user code in `verification_uri` by setting the option to `true`. The default is `false`, which follows RFC 8628 and returns the short verification URI without the user code. | `occ config:app:set oidc device_code_in_verification_uri --value "true"` |
+| `refresh_replay_grace_seconds` | Buffer window in seconds before a replayed refresh token is considered invalid. Allowed range is 0 to 5 seconds. | `occ config:app:set oidc refresh_replay_grace_seconds --value "5"` |
 | `provide_refresh_token_always` | Legacy mode for refresh tokens. Set to `true` to issue refresh tokens even without the `offline_access` scope; set to `false` for OIDC-compliant behavior. | `occ config:app:set oidc provide_refresh_token_always --value "false"` |
 | `always_include_scope_claims` | Legacy mode for ID token claims in authorization code flow. Set to `true` to include scope claims in the ID token without an explicit `claims.id_token` request; set to `false` for OIDC-compliant behavior. | `occ config:app:set oidc always_include_scope_claims --value "false"` |
 | `dynamic_client_registration` | Enables or disables Dynamic Client Registration and the `registration_endpoint` discovery metadata. Supported values are `true` and `false`. | `occ config:app:set oidc dynamic_client_registration --value "true"` |
